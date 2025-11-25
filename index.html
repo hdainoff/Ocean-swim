@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ocean Swim: Dolphin Runner</title>
+    <style>
+        /* --- CSS STYLES --- */
+
+        :root {
+            --ocean-dark: #004d77;
+            --ocean-light: #0077be;
+            --dolphin-color: #79a6d2;
+            --seaweed-color: #2b8a3e;
+            --jellyfish-color: #ff9f1c;
+            --ui-accent: #ffdd4a; /* Yellow/Gold */
+            --header-font: 'Arial Black', sans-serif;
+            --body-font: 'Arial', sans-serif;
+        }
+
+        body {
+            font-family: var(--body-font);
+            background-color: var(--ocean-dark);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+            padding: 20px;
+        }
+
+        /* Header and Score */
+        h1 {
+            font-family: var(--header-font);
+            color: var(--ui-accent);
+            text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
+            margin-bottom: 10px;
+            font-size: clamp(2em, 5vw, 3em);
+            text-align: center;
+        }
+
+        #score-board {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Game Container */
+        #game-container {
+            width: 90vw;
+            max-width: 700px;
+            height: 60vh;
+            max-height: 500px;
+            background: linear-gradient(180deg, var(--ocean-light) 0%, var(--ocean-dark) 100%);
+            border: 8px solid white;
+            border-radius: 15px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.6);
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            touch-action: manipulation; /* Improves touch responsiveness */
+        }
+
+        /* Dolphin (Player) - CSS Shape */
+        #dolphin {
+            position: absolute;
+            width: 60px;
+            height: 30px;
+            background-color: var(--dolphin-color);
+            border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+            left: 5%;
+            top: 50%;
+            transform: translateY(-50%) rotate(0deg);
+            transition: all 0.05s linear;
+            z-index: 10;
+        }
+
+        /* Dolphin Tail */
+        #dolphin::before {
+            content: '';
+            position: absolute;
+            top: 25px;
+            left: -15px;
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 20px solid var(--dolphin-color);
+            transform: rotate(-90deg);
+        }
+
+        /* Obstacles (Jellyfish or Seaweed) */
+        .obstacle {
+            position: absolute;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px; /* For Emojis */
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+            z-index: 5;
+            transition: opacity 0.3s;
+        }
+        
+        /* Game Over Screen */
+        #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center; /* Center everything vertically */
+            z-index: 20;
+            text-align: center;
+            padding: 15px; /* Added padding */
+            box-sizing: border-box; 
+            overflow-y: auto; /* In case of very small screens, allow scrolling */
+        }
+
+        #game-over-screen h2 {
+            color: var(--ui-accent);
+            font-family: var(--header-font);
+            font-size: clamp(2em, 7vw, 3em); /* Made the title a bit smaller */
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 5px rgba(255, 255, 255, 0.3);
+        }
+
+        #final-score {
+            font-size: clamp(1em, 4vw, 1.25em); /* Drastically reduced text size */
+            margin-bottom: 25px; /* Reduced space below text */
+            color: #eee; /* Made text a bit brighter */
+            line-height: 1.4;
+            max-width: 90%; /* Make sure text wraps */
+        }
+
+        /* Start/Restart Button */
+        #start-button {
+            padding: 15px 35px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            background-color: #e54d2e; /* Red/Orange for action */
+            color: white;
+            border: none;
+            border-radius: 50px;
+            box-shadow: 0 6px 0 #b33923;
+            transition: all 0.15s ease;
+        }
+
+        #start-button:hover {
+            background-color: #ff5e40;
+        }
+
+        #start-button:active {
+            box-shadow: 0 2px 0 #b33923;
+            transform: translateY(4px);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header and Score -->
+    <h1>Ocean Swim 🐬</h1>
+    <div id="score-board">Score: <span id="score">0</span></div>
+
+    <!-- Game Area -->
+    <div id="game-container">
+        <!-- The Dolphin -->
+        <div id="dolphin"></div>
+
+        <!-- Game Over / Start Screen -->
+        <div id="game-over-screen">
+            <h2>Welcome!</h2>
+            <p id="final-score">Click 'Start Swim' to guide the dolphin. Click or tap the blue ocean area to swim up and avoid the seaweed (🌿) and jellyfish (🦑).</p>
+            <button id="start-button">Start Swim</button>
+        </div>
+    </div>
+
+    <script>
+    // --- JAVASCRIPT LOGIC ---
+
+    // Use DOMContentLoaded, which is a bit more reliable
+    document.addEventListener('DOMContentLoaded', function() {
+        const container = document.getElementById('game-container');
+        const dolphin = document.getElementById('dolphin');
+        const scoreDisplay = document.getElementById('score');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startButton = document.getElementById('start-button');
+        const finalScoreDisplay = document.getElementById('final-score');
+
+        // Game State Variables
+        let isPlaying = false;
+        let score = 0;
+        let dolphinY; // Current Y position (relative to container top)
+        let dolphinVelocity = 0;
+        let lastTime = 0;
+        let animationFrameId;
+        let obstacleTimerId;
+
+        const GRAVITY = 0.8;
+        const JUMP_STRENGTH = -12;
+        const GAME_SPEED = 4; // Base speed, increases slightly with score
+        const OBSTACLE_WIDTH = 45;
+        const DOLPHIN_WIDTH = 60;
+        const DOLPHIN_HEIGHT = 30;
+
+        // --- Game Initialization and Control ---
+
+        function initDolphin() {
+            // Center the dolphin vertically
+            // This is now safe because window.onload ensures container.clientHeight is calculated
+            if (container) {
+                dolphinY = container.clientHeight / 2 - DOLPHIN_HEIGHT / 2;
+            } else {
+                dolphinY = 200; // Fallback height
+            }
+            
+            if(dolphin) {
+                dolphin.style.left = '5%';
+                dolphin.style.top = `${dolphinY}px`;
+                dolphin.style.backgroundColor = 'var(--dolphin-color)'; // Reset color on init
+            }
+        }
+
+        function startGame() {
+            if (isPlaying) return;
+
+            // Reset state
+            isPlaying = true;
+            score = 0;
+            dolphinVelocity = 0;
+            if (scoreDisplay) scoreDisplay.textContent = score;
+            if (gameOverScreen) gameOverScreen.style.display = 'none';
+            if(dolphin) {
+                dolphin.style.backgroundColor = 'var(--dolphin-color)';
+            }
+
+            // Clear previous obstacles
+            document.querySelectorAll('.obstacle').forEach(o => o.remove());
+
+            initDolphin();
+
+            // Start main loops
+            lastTime = performance.now();
+            animationFrameId = requestAnimationFrame(gameLoop);
+            
+            // Start spawning obstacles
+            if (obstacleTimerId) clearInterval(obstacleTimerId);
+            obstacleTimerId = setInterval(spawnObstacle, 1700); // Initial interval
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animationFrameId);
+            if (obstacleTimerId) clearInterval(obstacleTimerId);
+
+            if (finalScoreDisplay) finalScoreDisplay.innerHTML = `You avoided obstacles for <b>${score}</b> meters!`;
+            if (gameOverScreen) {
+                gameOverScreen.style.display = 'flex';
+                const h2 = gameOverScreen.querySelector('h2');
+                if (h2) h2.textContent = "Game Over! 😔";
+            }
+            if (startButton) startButton.textContent = "Restart Swim";
+        }
+
+        // Handle user input (Click/Tap to jump)
+        function handleInput(event) {
+            // SAFE CHECK: Ensure gameOverScreen exists before checking its style
+            if (gameOverScreen && gameOverScreen.style.display === 'flex') {
+                // If the game over screen is visible, only the start button should work
+                if (event.target === startButton) {
+                    startGame();
+                }
+                return;
+            }
+            
+            if (!isPlaying) return;
+            
+            dolphinVelocity = JUMP_STRENGTH;
+            
+            // Visual feedback for jump
+            if(dolphin) {
+                dolphin.style.transform = 'translateY(0) rotate(-15deg)';
+                setTimeout(() => {
+                    if(dolphin) dolphin.style.transform = 'translateY(0) rotate(0deg)';
+                }, 50);
+            }
+        }
+
+        // Attach event listeners for mouse and touch
+        // We listen on 'mousedown' for the container, but 'click' for the button.
+        if (container) container.addEventListener('mousedown', handleInput);
+        if (container) container.addEventListener('touchstart', handleInput, { passive: true });
+        if (startButton) startButton.addEventListener('click', startGame);
+
+        // --- Obstacle Generation ---
+
+        function spawnObstacle() {
+            if (!isPlaying || !container) return;
+
+            const obstacle = document.createElement('div');
+            obstacle.classList.add('obstacle');
+            
+            // Randomly choose a type (Seaweed 🌿 or Jellyfish 🦑)
+            const type = Math.random() < 0.5 ? 'jellyfish' : 'seaweed';
+            obstacle.textContent = type === 'jellyfish' ? '🦑' : '🌿';
+            
+            // Random Y position: ensuring clearance from top/bottom
+            const minY = 30;
+            const maxY = container.clientHeight - OBSTACLE_WIDTH - 30;
+            const obstacleY = Math.random() * (maxY - minY) + minY;
+
+            obstacle.style.top = `${obstacleY}px`;
+            obstacle.style.left = `${container.clientWidth}px`;
+            
+            // Custom properties for game loop
+            obstacle.dataset.x = container.clientWidth;
+            
+            container.appendChild(obstacle);
+        }
+
+        // --- Main Game Loop ---
+        
+        function gameLoop(time) {
+            if (!isPlaying) {
+                 cancelAnimationFrame(animationFrameId);
+                 return;
+            }
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            // Calculate current game speed (increases slowly with score)
+            // OLD LINE: const currentSpeed = GAME_SPEED + (score / 150);
+            
+            // NEW LINE: Cap the speed to a max of 9 to prevent it from breaking
+            const currentSpeed = Math.min(9, GAME_SPEED + (score / 150));
+
+            // 1. Update Dolphin Position
+            dolphinVelocity += GRAVITY * (deltaTime / 16); // Normalize gravity to 60fps
+            dolphinY += dolphinVelocity * (deltaTime / 16); // Normalize velocity to 60fps
+
+            // Apply rotation based on velocity (diving or ascending)
+            let rotation = Math.min(Math.max(dolphinVelocity * 1.5, -45), 30);
+            if(dolphin) dolphin.style.transform = `rotate(${rotation}deg)`;
+            
+            // Boundary checking (Death if hit floor or ceiling too hard)
+            if (dolphinY < 0) {
+                dolphinY = 0;
+                dolphinVelocity = 0;
+            }
+            if (container && dolphinY + DOLPHIN_HEIGHT > container.clientHeight) {
+                dolphinY = container.clientHeight - DOLPHIN_HEIGHT;
+                gameOver();
+                return;
+            }
+
+            if(dolphin) dolphin.style.top = `${dolphinY}px`;
+            const dLeft = dolphin ? dolphin.offsetLeft : 0;
+
+            // 2. Update and Check Obstacles
+            document.querySelectorAll('.obstacle').forEach(obstacle => {
+                let obstacleX = parseFloat(obstacle.dataset.x);
+                
+                // Move obstacle left
+                obstacleX -= currentSpeed * (deltaTime / 16); // Normalize speed
+                obstacle.dataset.x = obstacleX;
+                obstacle.style.left = `${obstacleX}px`;
+
+                // Check for score increment (passed the dolphin)
+                if (obstacleX + OBSTACLE_WIDTH < dLeft && !obstacle.dataset.scored) {
+                    score++;
+                    scoreDisplay.textContent = score;
+                    obstacle.dataset.scored = true;
+                    // Slightly reduce the spawn interval for increased challenge
+                    if (obstacleTimerId) clearInterval(obstacleTimerId);
+                    obstacleTimerId = setInterval(spawnObstacle, Math.max(1000, 1700 - score * 5));
+                }
+
+                // Remove obstacle if off-screen
+                if (obstacleX < -OBSTACLE_WIDTH) {
+                    obstacle.remove();
+                    return;
+                }
+                
+                // Collision Detection (AABB)
+                const oTop = parseFloat(obstacle.style.top);
+
+                if (dLeft < obstacleX + OBSTACLE_WIDTH &&
+                    dLeft + DOLPHIN_WIDTH > obstacleX &&
+                    dolphinY < oTop + OBSTACLE_WIDTH &&
+                    dolphinY + DOLPHIN_HEIGHT > oTop) {
+                    
+                    // Visual feedback for collision
+                    if(dolphin) dolphin.style.backgroundColor = 'red';
+                    
+                    // Delay game over slightly for visual impact
+                    setTimeout(gameOver, 100);
+                }
+            });
+        }
+
+        // --- Initial setup ---
+        // These lines are now safely inside window.onload
+        initDolphin();
+        // SAFE CHECK: Ensure gameOverScreen exists before trying to show it
+        if (gameOverScreen) {
+            gameOverScreen.style.display = 'flex'; // Show start screen initially
+            const h2 = gameOverScreen.querySelector('h2');
+            if (h2) h2.textContent = "Ocean Swim 🐬";
+        }
+    
+    }); // End of DOMContentLoaded
+    </script>
+
+</body>
+</html>
